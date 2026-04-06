@@ -1,0 +1,172 @@
+// app/page.tsx
+'use client';
+
+import { useState, useEffect } from 'react';
+
+type Lead = {
+  id: string;
+  name: string;
+  cityState: string;
+  googleRating: number;
+  reviewCount: number;
+  phone: string;
+  googleMapsLink: string;
+  notes: string;
+  dateAdded: string;
+};
+
+export default function LeadTracker() {
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [form, setForm] = useState({ 
+    name: '', 
+    cityState: '', 
+    googleRating: 4.5, 
+    reviewCount: 25, 
+    phone: '', 
+    googleMapsLink: '', 
+    notes: '' 
+  });
+
+  useEffect(() => {
+    const saved = localStorage.getItem('lawnLeads');
+    if (saved) setLeads(JSON.parse(saved));
+  }, []);
+
+  const saveLeads = (newLeads: Lead[]) => {
+    setLeads(newLeads);
+    localStorage.setItem('lawnLeads', JSON.stringify(newLeads));
+  };
+
+  const addLead = (e: React.FormEvent) => {
+    e.preventDefault();
+    const newLead: Lead = {
+      id: Date.now().toString(),
+      ...form,
+      dateAdded: new Date().toLocaleDateString(),
+    };
+    saveLeads([...leads, newLead]);
+    setForm({ name: '', cityState: '', googleRating: 4.5, reviewCount: 25, phone: '', googleMapsLink: '', notes: '' });
+  };
+
+  const deleteLead = (id: string) => {
+    saveLeads(leads.filter(l => l.id !== id));
+  };
+
+  const generatePitch = (lead: Lead) => {
+    const pitch = `Hey ${lead.name.split(' ')[0]},\n\nSaw your ${lead.googleRating} star rating with ${lead.reviewCount}+ reviews on Google Maps — killer work! Noticed you don't have a website though.\n\nI build simple, cheap landing pages on Vercel that pull your Google reviews automatically and turn them into calls/texts. Takes me one weekend, costs you $499 one-time (no monthly BS).\n\nWant me to send a live demo for your business?\n\nReply or call me at [YOUR NUMBER].\n\nZach`;
+    navigator.clipboard.writeText(pitch);
+    alert('Pitch copied to clipboard! Paste into Gmail/Outlook.');
+  };
+
+  const exportToCSV = () => {
+    if (leads.length === 0) {
+      alert("No leads to export yet.");
+      return;
+    }
+
+    const headers = ['Name', 'Location', 'Rating', 'Reviews', 'Phone', 'Google Maps Link', 'Notes', 'Date Added'];
+    const rows = leads.map(lead => [
+      `"${lead.name}"`,
+      `"${lead.cityState}"`,
+      lead.googleRating,
+      lead.reviewCount,
+      `"${lead.phone || ''}"`,
+      `"${lead.googleMapsLink}"`,
+      `"${lead.notes.replace(/"/g, '""')}"`,
+      lead.dateAdded
+    ]);
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.join(','))
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `lawn-leads-${new Date().toISOString().slice(0,10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto p-6 font-sans">
+      <div className="flex justify-between items-center mb-2">
+        <div>
+          <h1 className="text-3xl font-bold">Lawn Lead Hunter</h1>
+          <p className="text-gray-600">No-website lawn & landscaping companies • 4+ stars • 20+ Google reviews</p>
+        </div>
+        <button 
+          onClick={exportToCSV}
+          className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-xl font-medium flex items-center gap-2"
+        >
+          📥 Export to CSV
+        </button>
+      </div>
+
+      {/* Form stays exactly the same */}
+      <form onSubmit={addLead} className="grid grid-cols-2 gap-4 bg-gray-50 p-6 rounded-xl mb-8">
+        <input placeholder="Business Name" value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="border p-3 rounded-lg" required />
+        <input placeholder="City, State" value={form.cityState} onChange={e => setForm({...form, cityState: e.target.value})} className="border p-3 rounded-lg" required />
+        <input type="number" step="0.1" placeholder="Google Rating (4+)" value={form.googleRating} onChange={e => setForm({...form, googleRating: parseFloat(e.target.value)})} className="border p-3 rounded-lg" />
+        <input type="number" placeholder="Review Count (20+)" value={form.reviewCount} onChange={e => setForm({...form, reviewCount: parseInt(e.target.value)})} className="border p-3 rounded-lg" />
+        <input placeholder="Phone (optional)" value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} className="border p-3 rounded-lg" />
+        <input placeholder="Google Maps Link" value={form.googleMapsLink} onChange={e => setForm({...form, googleMapsLink: e.target.value})} className="border p-3 rounded-lg" />
+        <textarea placeholder="Notes — confirm they have NO website" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="col-span-2 border p-3 rounded-lg h-20" />
+        <button type="submit" className="col-span-2 bg-black text-white py-4 rounded-xl font-medium">ADD LEAD</button>
+      </form>
+
+      {/* Table */}
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse">
+          <thead>
+            <tr className="bg-gray-900 text-white">
+              <th className="p-3 text-left">Business</th>
+              <th className="p-3 text-left">Location</th>
+              <th className="p-3">Rating</th>
+              <th className="p-3">Reviews</th>
+              <th className="p-3">Phone</th>
+              <th className="p-3">Pitch</th>
+              <th className="p-3">Delete</th>
+            </tr>
+          </thead>
+          <tbody>
+            {leads.map(lead => (
+              <tr key={lead.id} className="border-b hover:bg-gray-50">
+                <td className="p-3 font-medium">{lead.name}</td>
+                <td className="p-3">{lead.cityState}</td>
+                <td className="p-3 text-center font-bold text-green-600">{lead.googleRating}★</td>
+                <td className="p-3 text-center">{lead.reviewCount}</td>
+                <td className="p-3">{lead.phone || '—'}</td>
+                <td className="p-3">
+                  <button 
+                    onClick={() => generatePitch(lead)} 
+                    className="bg-green-600 text-white px-5 py-1.5 rounded-lg text-sm hover:bg-green-700"
+                  >
+                    Copy Pitch
+                  </button>
+                </td>
+                <td className="p-3">
+                  <button onClick={() => deleteLead(lead.id)} className="text-red-500 hover:text-red-700 text-xl">×</button>
+                </td>
+              </tr>
+            ))}
+            {leads.length === 0 && (
+              <tr>
+                <td colSpan={7} className="p-12 text-center text-gray-400">
+                  No leads yet. Start adding from Google Maps.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <p className="text-xs text-gray-400 mt-8 text-center">
+        Tip: Search Google Maps for "lawn care [your city]" → sort by rating → only add ones with 20+ reviews, 4+ stars, and no website button. 
+        You'll hit 100 fast. Export anytime for cold email tools.
+      </p>
+    </div>
+  );
+}
